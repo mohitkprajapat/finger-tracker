@@ -1,0 +1,96 @@
+# Finger Tracker configuration.
+#
+# This file is entirely optional -- if it's missing, or a section/key is
+# missing from it, hand_pointer.py falls back to its built-in defaults.
+# Generated/edited by config.py -- feel free to hand-edit too.
+#
+# Distances/offsets marked "normalized" are relative to your palm size
+# (wrist-to-middle-knuckle), so they work the same regardless of how
+# close/far your hand is from the camera.
+
+[camera]
+# Which webcam to use. If the wrong one opens, try 1, 2, etc.
+index = 0
+
+[monitors]
+# By default, monitor layout/resolution is auto-detected. If your
+# multi-monitor setup gets detected wrong, override it here instead --
+# one [x, y, width, height] entry per monitor, in physical pixels.
+# Edit this by hand; this editor doesn't have a UI for it.
+# override = [
+#     [0, 0, 1920, 1080],
+#     [1920, 0, 1920, 1080],
+# ]
+
+[movement]
+# Cursor sensitivity. 1.0 = matches your hand's on-screen movement %; higher
+# moves the cursor further for the same hand movement.
+gain = 1.5
+# 0 = max smoothing/lag, 1 = raw/jittery.
+smoothing = 0.4
+
+[pinky]
+# How far the pinky tip must rise above its knuckle to count as "raised" (pauses
+# tracking). Raise if it triggers too easily.
+raise_margin = 0.03
+
+[pinch]
+# Thumb-to-index distance below which a pinch (tap/drag) is detected.
+threshold = 0.35
+# Thumb-to-index distance below which the cursor freezes just before a pinch
+# registers, so the final finger motion can't drag it off target. Must stay
+# larger than "Pinch threshold" above.
+arm_threshold = 0.55
+# How long a pinch must be held before it escalates from a tap (click) to a
+# drag.
+drag_hold_seconds = 0.25
+# Moving the cursor this many pixels while pinching escalates to a drag
+# immediately, even before the hold time above elapses.
+drag_move_px = 15
+# A pinch only counts as released after failing to detect for this many
+# consecutive frames, to absorb brief mis-detections.
+release_debounce_frames = 4
+
+[click]
+# Thumb-to-middle-finger distance below which a right click fires.
+right_click_threshold = 0.35
+# A second tap within this long of the first becomes a double click.
+double_click_window = 0.35
+# The second tap must land within this many pixels of the first.
+double_click_max_move_px = 25
+
+[pair]
+# Index-to-middle fingertip distance below which the scroll gesture is detected.
+together_threshold = 0.3
+# Same idea as pinch's debounce, for the scroll gesture.
+release_debounce_frames = 4
+
+[fist]
+# How many non-thumb fingers must curl inward to count as a fist (logged only,
+# no action bound to it).
+curl_count = 4
+
+[scroll]
+# How far your hand must move from the scroll anchor before scrolling starts.
+deadzone = 0.05
+# Cap on notches sent in a single scroll event. Leave at 1 for smooth scrolling;
+# higher makes it chunkier.
+max_clicks_per_tick = 1
+# Scroll speed once you've pulled far enough from the anchor.
+max_rate = 25.0
+# Normalized pull distance that counts as fully pulled -- both for the on-screen
+# indicator and for reaching max scroll speed.
+indicator_max_offset = 0.5
+# On-screen length of the scroll indicator line at full pull.
+indicator_max_px = 150
+# Flip left/right scroll direction if it comes out backwards.
+horizontal_invert = true
+
+[overlay]
+# Size of the scroll indicator's anchor ring/dot.
+dot_radius = 10
+
+[logging]
+# Where detected gestures get logged, relative to the working directory you run
+# the app from.
+gesture_log_file = "gesture_log.txt"

@@ -1,0 +1,151 @@
+Finger Tracker - Gesture Reference
+===================================
+
+Two-hand control: tasks are split across both hands so no single hand
+has to juggle pointer movement, clicking, and scrolling at once.
+
+DOMINANT hand (config.toml [hand] dominant, default "left"):
+    - pointer movement, scroll ("pair"), pinky-raise pause.
+NON-DOMINANT hand (the other one):
+    - pinch (click/drag), thumb+middle (right click),
+      thumb+pinky (double click), fist (logged).
+
+The real OS mouse cursor follows your DOMINANT hand's INDEX FINGERTIP
+(relative movement, like a trackpad) -- that's the only visual pointer
+feedback; there's no separate on-screen dot. All actions below act on
+whatever is under the cursor, just like a physical mouse.
+
+The only remaining on-screen overlay is the scroll indicator (see
+"pair" below), which only appears while actively scrolling.
+
+pinch - tap (NON-DOMINANT hand: thumb + index touch, then release quickly)
+    Action:  Single LEFT CLICK.
+    Detail:  Touch thumb and index fingertip together and release
+             again within DRAG_HOLD_SECONDS (0.25s) without moving
+             your hand more than DRAG_MOVE_PX (15px) on screen. Fires
+             the instant the release is confirmed -- no waiting around
+             for a possible second tap.
+
+thumb + pinky finger touch (NON-DOMINANT hand)
+    Action:  Single DOUBLE CLICK.
+    Detail:  Fires once the moment thumb and pinky fingertip come
+             together -- a dedicated gesture rather than two quick
+             pinch-taps, since detecting "two taps close together"
+             needs a tight, latency-sensitive timing window (tap,
+             release, re-tap, release, all within a fraction of a
+             second) that real hand movement + camera/tracking lag
+             made unreliable in practice.
+
+pinch - hold (NON-DOMINANT hand: thumb + index touch and stay together)
+    Action:  DRAG (press left button, move, release to drop).
+    Detail:  If the pinch is held past DRAG_HOLD_SECONDS, or you move
+             the cursor more than DRAG_MOVE_PX while still pinching,
+             it escalates from a tap to a drag: the left mouse button
+             is pressed down and stays down while you move your hand.
+             Releasing the pinch (separating thumb and index) drops
+             (releases the button).
+    Stability: Release is debounced (PINCH_RELEASE_DEBOUNCE_FRAMES,
+             default 4 frames) -- a brief mis-detection where the pinch
+             (or the hand itself) momentarily reads as "open" for a
+             frame or two during fast motion is ignored, not treated as
+             a drop. It only actually releases once the pinch stays
+             open for that many consecutive frames. A raised pinky
+             always releases immediately, bypassing this debounce.
+
+thumb + middle finger touch (NON-DOMINANT hand)
+    Action:  Single RIGHT CLICK.
+    Detail:  Fires once the moment thumb and middle fingertip come
+             together. (The ring finger is intentionally not used for
+             a gesture -- it shares tendons with the middle finger, so
+             almost nobody can isolate a thumb-to-ring touch without
+             dragging the middle finger in too, which made clicks
+             misfire.)
+    Note:    Checked in priority order behind pinch and right-click, so
+             a hand transitioning between gestures (e.g. opening up out
+             of a pinch) can't momentarily register the wrong one.
+
+pair (DOMINANT hand: index + middle fingertips held together)
+    Action:  SCROLL, joystick-style, one direction at a time.
+    Detail:  While this gesture is held, cursor movement freezes and
+             the fingertip position where the gesture first formed
+             becomes an anchor point. The area around the anchor is
+             split into 4 quadrants -- up / down / left / right -- with
+             the edges between them running along the 45-degree
+             diagonals. Moving your hand into one of those quadrants
+             scrolls only in that single direction (further = faster);
+             it never blends vertical and horizontal together, even if
+             you move diagonally -- whichever axis you've moved further
+             along wins. Return your hand close to the anchor to stop.
+             Because it's offset-based rather than delta-based, you
+             never need to run out of arm/frame room to keep scrolling
+             in one direction -- just hold the offset.
+    Smoothness: Each scroll "tick" sent to the OS is capped at
+             SCROLL_MAX_CLICKS_PER_TICK (1 click). Speed instead scales
+             as a bounded rate (clicks/sec, up to SCROLL_MAX_RATE at
+             SCROLL_INDICATOR_MAX_OFFSET pull) that determines how
+             *often* ticks fire, not how big any one of them is -- that's
+             what keeps it smooth/continuous rather than stepping in
+             visible jumps, and (unlike an open-ended multiplier) it
+             can't be tuned high enough to make speed stop being
+             sensitive to how far you've pulled.
+    Indicator: A white ring at the anchor, 4 short dashed rays marking
+             the quadrant edges, and (once you've pulled far enough) a
+             line + dot showing how far you've pulled into whichever
+             quadrant is active (line grows up to SCROLL_INDICATOR_MAX_PX
+             at SCROLL_INDICATOR_MAX_OFFSET pull, matching "full speed").
+             Nothing is ever drawn within a small gap right at the
+             anchor -- the anchor sits exactly on the real cursor (it
+             freezes there for the whole scroll), so covering that exact
+             pixel with our own graphics would intercept clicks/wheel
+             events meant for the app underneath, same as the old dot
+             used to.
+    Stability: "pair" is on the DOMINANT hand, so it can never be
+             confused with the NON-DOMINANT hand's pinch/thumb+middle --
+             they're physically different hands. The "pair" gesture
+             itself is still debounced (PAIR_RELEASE_DEBOUNCE_FRAMES) so
+             a single noisy frame doesn't reset the anchor mid-scroll. A
+             raised pinky (on the dominant hand) still overrides
+             scrolling immediately.
+    Windows note: horizontal scroll does NOT go through
+             pyautogui.hscroll() -- that function is broken on Windows
+             (its backend silently sends a *vertical* wheel event
+             instead of horizontal, confirmed by reading pyautogui's own
+             source). We send the correct native HWHEEL event directly
+             instead (see _hscroll() in hand_pointer.py).
+    Windows note: every wheel notch sent to the OS is multiplied by
+             WHEEL_DELTA (120) -- neither pyautogui.scroll() nor our own
+             _hscroll() do this scaling themselves (also confirmed by
+             reading pyautogui's source), so without it "1 click" is
+             really 1/120th of a real notch, which most apps barely
+             register at all.
+
+fist (NON-DOMINANT hand: index/middle/ring/pinky all curled toward the
+palm)
+    Action:  None -- logged only (gesture_log.txt / console), for
+             future use.
+
+pinky raised (DOMINANT hand: pinky tip clearly above its middle
+knuckle)
+    Action:  PAUSE -- overrides pointer movement and scroll.
+    Detail:  Freezes the cursor in place (like lifting a mouse off the
+             pad) and ignores the "pair" (scroll) gesture while held,
+             so nothing else on the dominant hand can fire. This is
+             also the "clutch" for pointer movement: raise the pinky,
+             reposition your hand freely, then lower it to resume from
+             that new spot with no jump. If a scroll was in progress
+             when the pinky goes up, it's cleanly ended (scrolling
+             stopped) rather than left stuck. It has no effect on the
+             non-dominant hand's click/drag/right-click gestures.
+
+Notes
+-----
+- Which hand is DOMINANT (drives the pointer + scroll) is set in
+  config.toml under [hand] dominant ("left" or "right", default
+  "left"). The other hand automatically becomes the NON-DOMINANT
+  (click/drag/right-click) hand.
+- All distance thresholds are normalized to your palm size (wrist to
+  middle-knuckle), so gestures work regardless of how close/far your
+  hand is from the camera.
+- Every tunable constant (thresholds, gains, timing) lives near the
+  top of hand_pointer.py with a comment explaining what it controls,
+  in case you need to adjust sensitivity for your camera/hand/setup.
